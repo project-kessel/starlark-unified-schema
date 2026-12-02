@@ -4,10 +4,10 @@ load("service/reporters/features/service.star", "service")
 load("workspace/reporters/rbac/workspace.star", rbac_workspace="workspace")
 load("extensions/rbac.star", "add_v1_based_permission")
 
-add_v1_based_permission("subscriptions", "subscriptions", "workspaces", "read", "subscriptions_workspaces_view")
-add_v1_based_permission("subscriptions", "subscriptions", "workspaces", "write", "subscriptions_workspaces_edit")
-
 reporter("features")
+
+add_v1_based_permission("subscriptions", "workspaces", "read", "subscriptions_workspaces_view")
+add_v1_based_permission("subscriptions", "workspaces", "write", "subscriptions_workspaces_edit")
 
 workspace = resource(extends=rbac_workspace, fields={
     "direct_billing_account": at_most_one(billing_account),
