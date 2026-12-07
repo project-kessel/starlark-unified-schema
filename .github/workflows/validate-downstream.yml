@@ -88,13 +88,25 @@ jobs:
 
       - name: Copy KSL artifacts
         run: |
-          if [[ ! -s output/ksl/features.json ]]; then
-            echo "error: expected KSL artifact missing or empty: output/ksl/features.json" >&2
-            exit 1
-          fi
-          cp output/ksl/features.json rbac-config/configs/stage/schemas/src/
+          set -euo pipefail
+          # Single source of truth: the Makefile's KSL_RELEASE_FILES.
+          read -ra RELEASE_FILES <<< "$(make --no-print-directory print-ksl-release-files)"
+          echo "Shipped KSIL files: ${RELEASE_FILES[*]}"
+
+          for f in "${RELEASE_FILES[@]}"; do
+            if [[ ! -s "output/ksl/${f}" ]]; then
+              echo "error: expected KSL artifact missing or empty: output/ksl/${f}" >&2
+              exit 1
+            fi
+          done
+
+          DEST=rbac-config/configs/stage/schemas/src
+          for f in "${RELEASE_FILES[@]}"; do
+            cp "output/ksl/${f}" "${DEST}/${f}"
+          done
+
           echo "KSL source files after copy:"
-          ls -la rbac-config/configs/stage/schemas/src/
+          ls -la "${DEST}"
 
       - name: Install KSL toolchain
         working-directory: rbac-config
