@@ -100,8 +100,6 @@ jobs:
             fi
           done
 
-          # rbac-config master already migrated (JSONs in, superseded .ksl out),
-          # so refreshing the shipped artifacts is a straight overwrite here.
           DEST=rbac-config/configs/stage/schemas/src
           for f in "${RELEASE_FILES[@]}"; do
             cp "output/ksl/${f}" "${DEST}/${f}"
