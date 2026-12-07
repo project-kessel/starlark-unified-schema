@@ -14,6 +14,7 @@ SHIPPED_SCHEMA_FILES ?= \
 	compliance.star \
 	config_manager.star \
 	content_sources.star \
+	lightwell.star \
 	malware.star \
 	notifications.star \
 	patch.star \
@@ -36,6 +37,7 @@ KSL_RELEASE_FILES ?= \
 	compliance.json \
 	config_manager.json \
 	content_sources.json \
+	lightwell.json \
 	malware.json \
 	notifications.json \
 	patch.json \
