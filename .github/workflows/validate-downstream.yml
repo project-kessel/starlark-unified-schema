@@ -88,13 +88,33 @@ jobs:
 
       - name: Copy KSL artifacts
         run: |
-          if [[ ! -s output/ksl/features.json ]]; then
-            echo "error: expected KSL artifact missing or empty: output/ksl/features.json" >&2
-            exit 1
-          fi
-          cp output/ksl/features.json rbac-config/configs/stage/schemas/src/
-          echo "KSL source files after copy:"
-          ls -la rbac-config/configs/stage/schemas/src/
+          set -euo pipefail
+          # Single source of truth: the Makefile's KSL_RELEASE_FILES.
+          read -ra RELEASE_FILES <<< "$(make --no-print-directory print-ksl-release-files)"
+          echo "Shipped KSIL files: ${RELEASE_FILES[*]}"
+
+          for f in "${RELEASE_FILES[@]}"; do
+            if [[ ! -s "output/ksl/${f}" ]]; then
+              echo "error: expected KSL artifact missing or empty: output/ksl/${f}" >&2
+              exit 1
+            fi
+          done
+
+          DEST=rbac-config/configs/stage/schemas/src
+          for f in "${RELEASE_FILES[@]}"; do
+            cp "output/ksl/${f}" "${DEST}/${f}"
+            # The shipped namespace is defined by the JSON now; remove any
+            # superseded hand-authored .ksl for the same namespace so the
+            # stage build does not see the namespace defined twice. Namespace
+            # is read from the JSON itself, so this tracks KSL_RELEASE_FILES
+            # without a second hardcoded list. (.ksl filenames may differ from
+            # the namespace, e.g. automation-analytics.ksl.)
+            ns=$(jq -r .name "output/ksl/${f}")
+            grep -l -E "^namespace ${ns}$" "${DEST}"/*.ksl 2>/dev/null | xargs -r rm -v || true
+          done
+
+          echo "KSL source files after copy and superseded .ksl removal:"
+          ls -la "${DEST}"
 
       - name: Install KSL toolchain
         working-directory: rbac-config

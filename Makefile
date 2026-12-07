@@ -1,4 +1,4 @@
-.PHONY: build-interpreter build-interpreter-debug build-schema build-shipped-schema docs package-release clean test
+.PHONY: build-interpreter build-interpreter-debug build-schema build-shipped-schema docs package-release clean test print-ksl-release-files
 
 # Delivery allowlist: the features resource types plus the per-app permission
 # files converted from hand-authored .ksl. HBI/RBAC stay in schema/ for full
@@ -49,6 +49,11 @@ KSL_RELEASE_FILES ?= \
 
 JSONSCHEMA_OUTPUT_DIR ?= output/jsonschema
 KSL_OUTPUT_DIR ?= output/ksl
+
+# Print the KSIL release manifest on stdout (space-separated), so CI and
+# scripts can consume the same list instead of hardcoding it.
+print-ksl-release-files:
+	@echo $(KSL_RELEASE_FILES)
 
 .PHONY all: test build-schema docs
 
