@@ -100,20 +100,14 @@ jobs:
             fi
           done
 
+          # rbac-config master already migrated (JSONs in, superseded .ksl out),
+          # so refreshing the shipped artifacts is a straight overwrite here.
           DEST=rbac-config/configs/stage/schemas/src
           for f in "${RELEASE_FILES[@]}"; do
             cp "output/ksl/${f}" "${DEST}/${f}"
-            # The shipped namespace is defined by the JSON now; remove any
-            # superseded hand-authored .ksl for the same namespace so the
-            # stage build does not see the namespace defined twice. Namespace
-            # is read from the JSON itself, so this tracks KSL_RELEASE_FILES
-            # without a second hardcoded list. (.ksl filenames may differ from
-            # the namespace, e.g. automation-analytics.ksl.)
-            ns=$(jq -r .name "output/ksl/${f}")
-            grep -l -E "^namespace ${ns}$" "${DEST}"/*.ksl 2>/dev/null | xargs -r rm -v || true
           done
 
-          echo "KSL source files after copy and superseded .ksl removal:"
+          echo "KSL source files after copy:"
           ls -la "${DEST}"
 
       - name: Install KSL toolchain
