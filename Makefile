@@ -50,12 +50,12 @@ KSL_RELEASE_FILES ?= \
 JSONSCHEMA_OUTPUT_DIR ?= output/jsonschema
 KSL_OUTPUT_DIR ?= output/ksl
 
+.PHONY all: test build-schema docs
+
 # Print the KSIL release manifest on stdout (space-separated), so CI and
 # scripts can consume the same list instead of hardcoding it.
 print-ksl-release-files:
 	@echo $(KSL_RELEASE_FILES)
-
-.PHONY all: test build-schema docs
 
 build-interpreter:
 	go build -C ./interpreter/ -o ../bin/interpreter ./cmd/interpreter
