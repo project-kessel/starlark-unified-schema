@@ -34,7 +34,7 @@ type Loader struct {
 }
 
 func NewLoader(path string) *Loader {
-	return NewLoaderForReader(path, &filesystemSourceFileReader{})
+	return NewLoaderForReader(path, &filesystemSourceFileReader{root: path})
 }
 
 func NewLoaderForReader(path string, reader sourceFileReader) *Loader {
@@ -234,10 +234,27 @@ type sourceFileReader interface {
 	ListFiles(path string) ([]string, error)
 }
 
-type filesystemSourceFileReader struct{}
+type filesystemSourceFileReader struct {
+	root string
+}
 
+// ReadFile binds reads to the configured root via os.Root, so a symlink
+// inside the tree that points outside it cannot escape. The path passed by
+// Load is the joined root and module name; it is re-expressed relative to
+// the root here.
 func (fs *filesystemSourceFileReader) ReadFile(path string) ([]byte, error) {
-	return os.ReadFile(path)
+	rel, err := filepath.Rel(fs.root, path)
+	if err != nil {
+		return nil, err
+	}
+
+	root, err := os.OpenRoot(fs.root)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+
+	return root.ReadFile(rel)
 }
 
 func (fs *filesystemSourceFileReader) ListFiles(root string) ([]string, error) {

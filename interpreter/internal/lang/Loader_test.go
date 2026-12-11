@@ -1,6 +1,8 @@
 package lang
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/project-kessel/starlark-unified-schema/internal/util"
@@ -10,6 +12,30 @@ import (
 	"go.starlark.net/starlark"
 	"go.starlark.net/starlarkstruct"
 )
+
+func TestLoaderFilesystemRejectsSymlinkEscape(t *testing.T) {
+	tmp := t.TempDir()
+	schemaDir := filepath.Join(tmp, "schema")
+	outsideDir := filepath.Join(tmp, "outside")
+	require.NoError(t, os.MkdirAll(schemaDir, 0o755))
+	require.NoError(t, os.MkdirAll(outsideDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(outsideDir, "evil.star"), []byte(`escaped = "escaped"`), 0o644))
+	require.NoError(t, os.Symlink(outsideDir, filepath.Join(schemaDir, "shared")))
+	require.NoError(t, os.WriteFile(filepath.Join(schemaDir, "good.star"), []byte(`message = "hello"`), 0o644))
+
+	loader := NewLoader(schemaDir)
+	thread := &starlark.Thread{
+		Name: "test",
+		Load: loader.Load,
+	}
+
+	globals, err := loader.Load(thread, "good.star")
+	require.NoError(t, err)
+	assert.Equal(t, starlark.String("hello"), globals["message"])
+
+	_, err = loader.Load(thread, "shared/evil.star")
+	require.Error(t, err)
+}
 
 func TestLoaderRejectsParentTraversal(t *testing.T) {
 	loader, reader, thread := createDefaultLoaderReaderAndThread()
