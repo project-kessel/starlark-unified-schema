@@ -21,7 +21,10 @@ func TestLoaderFilesystemRejectsSymlinkEscape(t *testing.T) {
 	require.NoError(t, os.MkdirAll(outsideDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(outsideDir, "evil.star"), []byte(`escaped = "escaped"`), 0o644))
 	require.NoError(t, os.Symlink(outsideDir, filepath.Join(schemaDir, "shared")))
-	require.NoError(t, os.WriteFile(filepath.Join(schemaDir, "good.star"), []byte(`message = "hello"`), 0o644))
+	goodPath := filepath.Join(schemaDir, "good.star")
+	require.NoError(t, os.WriteFile(goodPath, []byte(`message = "hello"`), 0o644))
+	require.NoError(t, os.Symlink("good.star", filepath.Join(schemaDir, "rel_link.star")))
+	require.NoError(t, os.Symlink(goodPath, filepath.Join(schemaDir, "abs_link.star")))
 
 	loader := NewLoader(schemaDir)
 	thread := &starlark.Thread{
@@ -33,18 +36,79 @@ func TestLoaderFilesystemRejectsSymlinkEscape(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, starlark.String("hello"), globals["message"])
 
+	// Relative symlinks that remain within the root are allowed.
+	globals, err = loader.Load(thread, "rel_link.star")
+	require.NoError(t, err)
+	assert.Equal(t, starlark.String("hello"), globals["message"])
+
+	// Symlinks escaping the root are rejected.
 	_, err = loader.Load(thread, "shared/evil.star")
+	require.Error(t, err)
+
+	// Absolute symlinks are rejected by os.Root even when targeting inside the root.
+	_, err = loader.Load(thread, "abs_link.star")
 	require.Error(t, err)
 }
 
-func TestLoaderRejectsParentTraversal(t *testing.T) {
-	loader, reader, thread := createDefaultLoaderReaderAndThread()
-	addSpyCallback(loader, func(v string) { t.Errorf("spy called with %q from escaped module", v) })
+func TestLoaderFilesystemRootDirectory(t *testing.T) {
+	tmp := t.TempDir()
+	resolvedTmp, err := filepath.EvalSymlinks(tmp)
+	require.NoError(t, err)
+	filePath := filepath.Join(resolvedTmp, "good.star")
+	require.NoError(t, os.WriteFile(filePath, []byte(`message = "from-root"`), 0o644))
 
-	util.AddFile(t, reader, "../../evil.star", `spy("escaped")`)
+	relPath, err := filepath.Rel("/", filePath)
+	require.NoError(t, err)
 
-	_, err := loader.Load(thread, "../../evil.star")
+	loader := NewLoader("/")
+	thread := &starlark.Thread{
+		Name: "test",
+		Load: loader.Load,
+	}
+
+	globals, err := loader.Load(thread, filepath.ToSlash(relPath))
+	require.NoError(t, err)
+	assert.Equal(t, starlark.String("from-root"), globals["message"])
+
+	_, err = loader.Load(thread, "/"+filepath.ToSlash(relPath))
 	require.ErrorContains(t, err, "escapes source directory")
+}
+
+func TestLoaderRejectsParentTraversal(t *testing.T) {
+	for _, bad := range []string{
+		"../../evil.star",
+		"sub/../../evil.star",
+		"/evil.star",
+		".",
+		"",
+		"sub/..",
+	} {
+		t.Run("reject/"+bad, func(t *testing.T) {
+			loader, reader, thread := createDefaultLoaderReaderAndThread()
+			addSpyCallback(loader, func(v string) { t.Errorf("spy called with %q from escaped module", v) })
+
+			if bad != "" && bad != "." {
+				util.AddFile(t, reader, bad, `spy("escaped")`)
+			}
+
+			_, err := loader.Load(thread, bad)
+			require.ErrorContains(t, err, "escapes source directory")
+		})
+	}
+
+	for _, good := range []string{
+		"sub/../good.star",
+		"v1..v2.star",
+	} {
+		t.Run("accept/"+good, func(t *testing.T) {
+			loader, reader, thread := createDefaultLoaderReaderAndThread()
+			util.AddFile(t, reader, good, `ok = "yes"`)
+
+			globals, err := loader.Load(thread, good)
+			require.NoError(t, err)
+			assert.Equal(t, starlark.String("yes"), globals["ok"])
+		})
+	}
 }
 
 func TestLoaderRejectsParentTraversalFromLoad(t *testing.T) {

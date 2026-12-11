@@ -70,18 +70,11 @@ func (l *Loader) Load(thread *starlark.Thread, name string) (starlark.StringDict
 		return m, nil
 	}
 
-	location := path.Join(l.path, name)
-	absRoot, err := filepath.Abs(l.path)
-	if err != nil {
-		return nil, fmt.Errorf("error resolving source directory %s: %w", l.path, err)
-	}
-	absLocation, err := filepath.Abs(location)
-	if err != nil {
-		return nil, fmt.Errorf("error resolving module path %s: %w", location, err)
-	}
-	if !strings.HasPrefix(absLocation, absRoot+string(os.PathSeparator)) {
+	clean := path.Clean(name)
+	if !filepath.IsLocal(clean) || clean == "." {
 		return nil, fmt.Errorf("module path %q escapes source directory %s", name, l.path)
 	}
+	location := path.Join(l.path, clean)
 	contents, err := l.reader.ReadFile(location)
 	if err != nil {
 		return nil, err
@@ -238,8 +231,9 @@ type filesystemSourceFileReader struct {
 	root string
 }
 
-// ReadFile binds reads to the configured root via os.Root, so a symlink
-// inside the tree that points outside it cannot escape. The path passed by
+// ReadFile binds reads to the configured root via os.Root, so symlinks
+// resolving outside the tree (and absolute symlinks, which os.Root rejects
+// even when targeting inside the root) cannot escape. The path passed by
 // Load is the joined root and module name; it is re-expressed relative to
 // the root here.
 func (fs *filesystemSourceFileReader) ReadFile(path string) ([]byte, error) {
