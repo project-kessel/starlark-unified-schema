@@ -11,6 +11,28 @@ import (
 	"go.starlark.net/starlarkstruct"
 )
 
+func TestLoaderRejectsParentTraversal(t *testing.T) {
+	loader, reader, thread := createDefaultLoaderReaderAndThread()
+	addSpyCallback(loader, func(v string) { t.Errorf("spy called with %q from escaped module", v) })
+
+	util.AddFile(t, reader, "../../evil.star", `spy("escaped")`)
+
+	_, err := loader.Load(thread, "../../evil.star")
+	require.ErrorContains(t, err, "escapes source directory")
+}
+
+func TestLoaderRejectsParentTraversalFromLoad(t *testing.T) {
+	loader, reader, thread := createDefaultLoaderReaderAndThread()
+	addSpyCallback(loader, func(v string) { t.Errorf("spy called with %q from escaped module", v) })
+
+	util.AddFile(t, reader, "../../evil.star", `spy("escaped"); escaped = "escaped"`)
+	util.AddFile(t, reader, "test.star", `load("../../evil.star", "escaped")`)
+
+	_, err := loader.Load(thread, "test.star")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "escapes source directory")
+}
+
 func TestLoaderGetAllModulesWithEmptyDirectory(t *testing.T) {
 	loader, _, _ := createDefaultLoaderReaderAndThread()
 

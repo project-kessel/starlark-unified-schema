@@ -71,6 +71,17 @@ func (l *Loader) Load(thread *starlark.Thread, name string) (starlark.StringDict
 	}
 
 	location := path.Join(l.path, name)
+	absRoot, err := filepath.Abs(l.path)
+	if err != nil {
+		return nil, fmt.Errorf("error resolving source directory %s: %w", l.path, err)
+	}
+	absLocation, err := filepath.Abs(location)
+	if err != nil {
+		return nil, fmt.Errorf("error resolving module path %s: %w", location, err)
+	}
+	if !strings.HasPrefix(absLocation, absRoot+string(os.PathSeparator)) {
+		return nil, fmt.Errorf("module path %q escapes source directory %s", name, l.path)
+	}
 	contents, err := l.reader.ReadFile(location)
 	if err != nil {
 		return nil, err
