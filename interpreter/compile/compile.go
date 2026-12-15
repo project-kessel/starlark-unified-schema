@@ -12,8 +12,9 @@ import (
 // the supplied visitor with the parsed schema definitions.
 //
 // The files map must include the kessel.star prelude, as schema modules load it
-// via load("kessel.star", ...). Modules are processed in sorted path order for
-// deterministic output.
+// via load("kessel.star", ...). File paths must be relative to the schema root
+// (no leading "/" or ".." escapes). Modules are processed in sorted path order
+// for deterministic output.
 //
 // This function touches no filesystem and runs unchanged under GOOS=js/wasm,
 // making it suitable for browser-based schema processing.
