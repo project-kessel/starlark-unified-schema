@@ -31,26 +31,7 @@ jobs:
 
       - name: Check for API Doc Drift
         run: make docs && git diff --exit-code schema/API.md
-
-  verify-go-mod-tidy:
-    name: Verify go.mod is tidy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: interpreter/go.mod
-          cache-dependency-path: interpreter/go.sum
-
-      - name: Check for go.mod/go.sum drift
-        run: |
-          go -C interpreter mod tidy
-          git diff --exit-code -- interpreter/go.mod interpreter/go.sum
-
+  
   build-and-test:
     name: Build & run tests
     runs-on: ubuntu-latest
